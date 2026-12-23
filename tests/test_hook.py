@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import types
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import asqav
@@ -37,17 +38,34 @@ def _install_fake_adk() -> None:
 _install_fake_adk()
 
 
+@contextmanager
+def _asqav_test_key():
+    """Init asqav with a test key and restore the SDK state on exit."""
+    with patch.dict(asqav.init.__globals__):
+        asqav.init("sk_test_key")
+        yield
+
+
 @pytest.fixture()
 def mock_asqav():
-    """Mock asqav so no real API calls are made."""
+    """Init asqav with a test key and mock Agent so no API calls are made."""
     mock_agent = MagicMock()
     mock_agent.sign.return_value = MagicMock(signature="mock-sig", timestamp=1.0)
-    asqav.init("sk_test_key")
     with (
+        _asqav_test_key(),
         patch("asqav.client.Agent.create", return_value=mock_agent),
         patch("asqav.client.Agent.get", return_value=mock_agent),
     ):
         yield mock_agent
+
+
+def test_asqav_test_key_is_not_left_set():
+    sdk = asqav.init.__globals__
+    before = (sdk["_api_key"], sdk["_client"])
+    with _asqav_test_key():
+        assert sdk["_api_key"] == "sk_test_key"
+    assert (sdk["_api_key"], sdk["_client"]) == before
+    assert before[0] != "sk_test_key"
 
 
 def _tool(name="search"):
