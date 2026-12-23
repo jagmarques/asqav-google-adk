@@ -5,10 +5,13 @@ from __future__ import annotations
 import sys
 import types
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import asqav
 import pytest
+
+pytest_plugins = ["pytester"]
 
 
 def _install_fake_adk() -> None:
@@ -67,6 +70,39 @@ def mock_asqav():
         patch("asqav.client.Agent.get", return_value=mock_agent),
     ):
         yield mock_agent
+
+
+def _run_under_guard(pytester, monkeypatch, body):
+    """Run body as a test in a child pytest under this file's state guard."""
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1]))
+    pytester.makepyfile(
+        test_inner=f"""
+import asqav
+
+from tests.test_hook import _asqav_state_unchanged, _asqav_test_key  # noqa: F401
+
+
+def test_inner():
+    {body}
+"""
+    )
+    return pytester.runpytest_subprocess()
+
+
+def test_state_guard_fails_a_test_that_leaks_sdk_state(pytester, monkeypatch):
+    result = _run_under_guard(pytester, monkeypatch, 'asqav.init("sk_test_key")')
+
+    result.assert_outcomes(passed=1, errors=1)
+    result.stdout.fnmatch_lines(
+        ["*ERROR at teardown of test_inner*", "*asqav SDK state was not restored*"]
+    )
+    assert "sk_test_key" not in result.stdout.str() + result.stderr.str()
+
+
+def test_state_guard_passes_a_test_that_restores_sdk_state(pytester, monkeypatch):
+    result = _run_under_guard(pytester, monkeypatch, "with _asqav_test_key(): pass")
+
+    result.assert_outcomes(passed=1)
 
 
 def _tool(name="search"):
