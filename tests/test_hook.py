@@ -6,6 +6,7 @@ import sys
 import types
 from unittest.mock import MagicMock, patch
 
+import asqav
 import pytest
 
 
@@ -41,8 +42,8 @@ def mock_asqav():
     """Mock asqav so no real API calls are made."""
     mock_agent = MagicMock()
     mock_agent.sign.return_value = MagicMock(signature="mock-sig", timestamp=1.0)
+    asqav.init("sk_test_key")
     with (
-        patch("asqav.client._api_key", "sk_test_key"),
         patch("asqav.client.Agent.create", return_value=mock_agent),
         patch("asqav.client.Agent.get", return_value=mock_agent),
     ):

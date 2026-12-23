@@ -15,7 +15,7 @@ try:
 except ImportError as err:
     raise ImportError(
         "asqav-google-adk requires google-adk. "
-        "Install with: pip install asqav-google-adk"
+        'Install with: pip install "asqav-google-adk[adk]"'
     ) from err
 
 logger = logging.getLogger("asqav")
