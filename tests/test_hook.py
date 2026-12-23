@@ -46,6 +46,16 @@ def _asqav_test_key():
         yield
 
 
+@pytest.fixture(autouse=True)
+def _asqav_state_unchanged():
+    """Fail any test whose teardown leaves the asqav SDK key or client changed."""
+    sdk = asqav.init.__globals__
+    before = (sdk["_api_key"], sdk["_client"])
+    yield
+    unchanged = (sdk["_api_key"], sdk["_client"]) == before
+    assert unchanged, "asqav SDK state was not restored after the test"
+
+
 @pytest.fixture()
 def mock_asqav():
     """Init asqav with a test key and mock Agent so no API calls are made."""
@@ -57,15 +67,6 @@ def mock_asqav():
         patch("asqav.client.Agent.get", return_value=mock_agent),
     ):
         yield mock_agent
-
-
-def test_asqav_test_key_is_not_left_set():
-    sdk = asqav.init.__globals__
-    before = (sdk["_api_key"], sdk["_client"])
-    with _asqav_test_key():
-        assert sdk["_api_key"] == "sk_test_key"
-    assert (sdk["_api_key"], sdk["_client"]) == before
-    assert before[0] != "sk_test_key"
 
 
 def _tool(name="search"):
